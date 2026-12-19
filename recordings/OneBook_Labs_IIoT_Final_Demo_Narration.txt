@@ -1,0 +1,23 @@
+OneBook Labs IIoT & MES Hardware Engineering Internship — Stage 1 Narration Script
+Target Video: recordings/OneBook_Labs_IIoT_Final_Demo.mp4 (~2 min 35 sec)
+
+[00:00 - 00:20] Project Introduction & Why IIoT Matters
+"Hello, I am [Your Name], presenting my OneBook Labs Stage 1 Industrial IoT telemetry pipeline. In real factories, machines cannot talk directly to cloud ERP systems, and factory Wi-Fi often drops. This project solves that by connecting a simulated Modbus TCP machine to an autonomous store-and-forward Edge Agent, Mosquitto MQTT, a FastAPI MES backend, and SQLite offline persistence."
+
+[00:20 - 00:45] Live IIoT Dashboard & Machine Telemetry
+"Here on the live IIoT dashboard at port 8050, you can see real-time telemetry from machine_001. The Edge Agent polls holding registers 40001 through 40004 every 2 seconds, decodes the IEEE 754 float32 tool temperature between 68.5 and 85.2 degrees Celsius, and tracks the production cycle counter incrementing every 5 seconds."
+
+[00:45 - 01:05] Modbus, MQTT, and REST Communication
+"Every reading is published over Mosquitto MQTT with QoS 1 to the topic factory/machine_001/telemetry, as shown in the live MQTT subscriber feed, and delivered via Bearer-authenticated HTTP POST to our FastAPI backend, which persists unique events in SQLite."
+
+[01:05 - 01:30] Modbus Disconnection & Automatic Recovery
+"Now I am disconnecting the Modbus TCP simulator to test a downstream fieldbus failure. Notice the dashboard immediately updates Machine Status and Modbus TCP to Disconnected, while the Edge Agent logs the fault once without crashing. When the simulator restarts, the Edge Agent automatically reconnects and resumes polling."
+
+[01:30 - 01:55] Backend Failure & SQLite Offline Buffering
+"Next, I inject an upstream backend outage returning HTTP 500. The dashboard flags REST Backend as HTTP 500 Fault. Meanwhile, the Edge Agent keeps polling the machine every 2 seconds and stores every reading safely on disk in the SQLite edge_buffer table with its original capture timestamp, so the Pending count grows with zero data loss."
+
+[01:55 - 02:25] Automatic Recovery & Chronological FIFO Backfill
+"When I restore the backend to 200 OK, the Edge Agent detects recovery and drains the SQLite buffer in strict chronological FIFO order. All pending records transition to DELIVERED, and unique event IDs prevent duplicate records even if a network acknowledgement is lost."
+
+[02:25 - 02:45] Database Verification & Automated Tests
+"Finally, we verify the persisted SQLite records in edge_buffer.db and backend_telemetry.db, and run our full pytest suite—all 11 automated tests pass. Thank you!"

@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Factory Machine Telemetry Monitor — machine_001</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --green-bg: #dcfce7;
+      --green-fg: #15803d;
+      --amber-bg: #fef3c7;
+      --amber-fg: #b45309;
+      --red-bg: #fee2e2;
+      --red-fg: #b91c1c;
+      --blue: #0284c7;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 18px 24px;
+      line-height: 1.45;
+    }
+    header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 20px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+    .brand h1 { font-size: 1.2rem; font-weight: 700; color: var(--text); }
+    .brand p { font-size: 0.84rem; color: var(--muted); margin-top: 2px; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    button, a.btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      text-decoration: none;
+      color: var(--text);
+      background: #f8fafc;
+      transition: all 0.15s;
+    }
+    button:hover, a.btn:hover { background: #e2e8f0; }
+    button.danger { background: var(--red-bg); border-color: #fca5a5; color: var(--red-fg); }
+    button.danger:hover { background: #fecaca; }
+    button.success { background: var(--green-bg); border-color: #86efac; color: var(--green-fg); }
+    button.success:hover { background: #bbf7d0; }
+
+    .grid-top {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .label { font-size: 0.75rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .val { font-size: 1.45rem; font-weight: 700; margin-top: 5px; font-variant-numeric: tabular-nums; color: var(--text); }
+    .sub { font-size: 0.76rem; color: var(--muted); margin-top: 3px; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .pill.ok { background: var(--green-bg); color: var(--green-fg); }
+    .pill.warn { background: var(--amber-bg); color: var(--amber-fg); }
+    .pill.err { background: var(--red-bg); color: var(--red-fg); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+    .mid-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 1000px) { .mid-grid { grid-template-columns: 1fr; } }
+
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 0.92rem;
+      font-weight: 700;
+    }
+    .chart-box { display: flex; gap: 16px; align-items: center; }
+    svg.chart {
+      width: 100%;
+      height: 165px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .mqtt-list { max-height: 185px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .mqtt-row {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .mqtt-topic { color: var(--blue); font-size: 0.75rem; font-weight: 700; margin-bottom: 2px; }
+    .mono { font-family: 'Cascadia Code', Consolas, monospace; font-size: 0.75rem; color: #334155; word-break: break-all; }
+
+    .table-wrap { max-height: 250px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 0.73rem; font-weight: 700; text-transform: uppercase; background: #f8fafc; position: sticky; top: 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Factory Machine Telemetry Monitor</h1>
+      <p>Live Machine Data &rarr; Local Offline Queue (SQLite) &rarr; MQTT &amp; Server API</p>
+    </div>
+    <div class="actions">
+      <button class="danger" onclick="setModbus(false)">Disconnect Modbus</button>
+      <button class="success" onclick="setModbus(true)">Reconnect Modbus</button>
+      <button class="danger" onclick="setFault(true)">Server Down (500)</button>
+      <button class="success" onclick="setFault(false)">Restore Server (200)</button>
+      <a class="btn" href="http://127.0.0.1:8000/docs" target="_blank">REST API Docs &nearr;</a>
+    </div>
+  </header>
+
+  <section class="grid-top">
+    <div class="card">
+      <div class="label">Machine State</div>
+      <div class="val" id="machineStatus">--</div>
+      <div class="sub" id="deviceId">Device: machine_001</div>
+    </div>
+    <div class="card">
+      <div class="label">Tool Temperature</div>
+      <div class="val" id="tempVal">-- &deg;C</div>
+      <div class="sub">Normal: 68.5&deg;C &ndash; 85.2&deg;C</div>
+    </div>
+    <div class="card">
+      <div class="label">Cycle Counter</div>
+      <div class="val" id="cycleVal">--</div>
+      <div class="sub">Increments every 5s</div>
+    </div>
+    <div class="card">
+      <div class="label">Machine Link (Modbus)</div>
+      <div class="val" id="modbusPill">--</div>
+      <div class="sub">Polled every 2 seconds</div>
+    </div>
+    <div class="card">
+      <div class="label">Message Broker (MQTT)</div>
+      <div class="val" id="mqttPill">--</div>
+      <div class="sub">factory/machine_001/telemetry</div>
+    </div>
+    <div class="card">
+      <div class="label">Cloud Server (REST)</div>
+      <div class="val" id="restPill">--</div>
+      <div class="sub" id="lastTs">Last: --</div>
+    </div>
+  </section>
+
+  <section class="grid-top">
+    <div class="card">
+      <div class="label">Total Collected</div>
+      <div class="val" id="totalVal">0</div>
+      <div class="sub">All captured readings</div>
+    </div>
+    <div class="card">
+      <div class="label">Saved Locally (Pending)</div>
+      <div class="val" id="pendingVal" style="color: var(--amber-fg);">0</div>
+      <div class="sub" id="fifoStatus">Queue synced</div>
+      <div class="sub mono" id="oldestPending" style="margin-top:2px;">Oldest: None</div>
+    </div>
+    <div class="card">
+      <div class="label">Sent to Server</div>
+      <div class="val" id="deliveredVal" style="color: var(--green-fg);">0</div>
+      <div class="sub" id="latestDelivery">Latest: --</div>
+    </div>
+    <div class="card">
+      <div class="label">Server Database Count</div>
+      <div class="val" id="backendTotal" style="color: var(--blue);">0</div>
+      <div class="sub">Stored in backend_telemetry.db</div>
+    </div>
+    <div class="card">
+      <div class="label">Failed Attempts</div>
+      <div class="val" id="failedVal" style="color: var(--red-fg);">0</div>
+      <div class="sub" id="lastError">Healthy</div>
+    </div>
+  </section>
+
+  <section class="mid-grid">
+    <div class="card">
+      <div class="panel-head">
+        <span>Live Tool Temperature (&deg;C)</span>
+        <span class="sub">Real-time sensor readings</span>
+      </div>
+      <div class="chart-box">
+        <svg id="tempGauge" width="150" height="110" viewBox="0 0 150 110" style="flex-shrink:0;"></svg>
+        <svg id="tempChart" class="chart" viewBox="0 0 600 165" preserveAspectRatio="none"></svg>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="panel-head">
+        <span>Live MQTT Messages</span>
+        <span class="sub" id="mqttCount">0 messages</span>
+      </div>
+      <div class="mqtt-list" id="mqttFeed"></div>
+    </div>
+  </section>
+
+  <section class="mid-grid">
+    <div class="card">
+      <div class="panel-head">
+        <span>Local Offline Queue (SQLite edge_buffer)</span>
+        <span class="sub">Sent oldest-first (FIFO) when server is online</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Event ID</th>
+              <th>Capture Time (UTC)</th>
+              <th>Cycles</th>
+              <th>Temp (&deg;C)</th>
+              <th>Status</th>
+              <th>Retries</th>
+            </tr>
+          </thead>
+          <tbody id="bufferBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="panel-head">
+        <span>System Events (Real Edge Log)</span>
+        <span class="sub">Disconnects, outages &amp; FIFO backfill</span>
+      </div>
+      <div class="mqtt-list" id="eventsFeed" style="max-height: 250px;"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="panel-head">
+      <span>Server Database Arrival Order (SQLite backend_telemetry.db)</span>
+      <span class="sub">Proves chronological FIFO order &amp; zero duplicates</span>
+    </div>
+    <div class="table-wrap" style="max-height: 200px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Server ID</th>
+            <th>Event ID</th>
+            <th>Original Capture Time</th>
+            <th>Cycles</th>
+            <th>Temp (&deg;C)</th>
+            <th>Server Arrival Time</th>
+          </tr>
+        </thead>
+        <tbody id="backendBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <script>
+    function pill(ok, textOk, textErr, warnMode=false, textWarn='') {
+      if (warnMode) return `<span class="pill warn"><span class="dot"></span>${textWarn}</span>`;
+      return ok
+        ? `<span class="pill ok"><span class="dot"></span>${textOk}</span>`
+        : `<span class="pill err"><span class="dot"></span>${textErr}</span>`;
+    }
+
+    async function setFault(force500) {
+      await fetch(`/api/proxy-fault?force_500=${force500}`, { method: 'POST' });
+      refresh();
+    }
+
+    async function setModbus(online) {
+      await fetch(`/api/modbus-control?online=${online}`, { method: 'POST' });
+      setTimeout(refresh, 800);
+    }
+
+    function renderGauge(temp) {
+      const g = document.getElementById('tempGauge');
+      const minT = 65, maxT = 90;
+      const pct = Math.max(0, Math.min(1, (temp - minT) / (maxT - minT)));
+      const angle = -180 + pct * 180;
+      const rad = (angle * Math.PI) / 180;
+      const cx = 75, cy = 82, r = 54;
+      const nx = cx + r * Math.cos(rad);
+      const ny = cy + r * Math.sin(rad);
+      const color = temp > 82 ? '#d97706' : '#0284c7';
+      g.innerHTML = `
+        <path d="M 21 82 A 54 54 0 0 1 129 82" fill="none" stroke="#e2e8f0" stroke-width="12" stroke-linecap="round"/>
+        <path d="M 21 82 A 54 54 0 0 1 ${nx.toFixed(1)} ${ny.toFixed(1)}" fill="none" stroke="${color}" stroke-width="12" stroke-linecap="round"/>
+        <text x="75" y="76" text-anchor="middle" fill="#0f172a" font-size="18" font-weight="700">${Number(temp).toFixed(1)}°C</text>
+        <text x="75" y="96" text-anchor="middle" fill="#64748b" font-size="10">68.5–85.2°C</text>
+      `;
+    }
+
+    function renderChart(history) {
+      const svg = document.getElementById('tempChart');
+      if (!history || history.length < 2) {
+        svg.innerHTML = '<text x="20" y="88" fill="#64748b" font-size="13">Waiting for readings...</text>';
+        return;
+      }
+      const w = 600, h = 165, pad = 18;
+      const minT = 67, maxT = 87;
+      const pts = history.map((pt, i) => {
+        const x = pad + (i / (history.length - 1)) * (w - 2 * pad);
+        const y = h - pad - ((pt.temp - minT) / (maxT - minT)) * (h - 2 * pad);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+      svg.innerHTML = `
+        <line x1="${pad}" y1="${pad}" x2="${w-pad}" y2="${pad}" stroke="#e2e8f0" stroke-dasharray="4"/>
+        <line x1="${pad}" y1="${h/2}" x2="${w-pad}" y2="${h/2}" stroke="#e2e8f0" stroke-dasharray="4"/>
+        <line x1="${pad}" y1="${h-pad}" x2="${w-pad}" y2="${h-pad}" stroke="#e2e8f0" stroke-dasharray="4"/>
+        <polyline fill="none" stroke="#0284c7" stroke-width="3" points="${pts}" />
+      `;
+    }
+
+    async function refresh() {
+      try {
+        const res = await fetch('/api/dashboard-state');
+        const data = await res.json();
+        const rt = data.edge.runtime;
+        const be = data.backend;
+
+        if (rt) {
+          const isDisc = rt.machine_status === 'Disconnected';
+          document.getElementById('machineStatus').innerHTML = pill(!isDisc, rt.machine_status, 'Disconnected');
+          document.getElementById('deviceId').textContent = `Device: ${rt.device_id}`;
+          document.getElementById('tempVal').textContent = `${Number(rt.temperature).toFixed(2)} °C`;
+          document.getElementById('cycleVal').textContent = rt.cycle_count;
+          document.getElementById('modbusPill').innerHTML = pill(rt.modbus_connected, 'Connected', 'Disconnected');
+          document.getElementById('mqttPill').innerHTML = pill(rt.mqtt_connected || data.mqtt_listener_connected, 'Connected', 'Offline');
+          document.getElementById('failedVal').textContent = rt.failed_deliveries;
+          document.getElementById('lastTs').textContent = `Last: ${rt.last_telemetry_ts || '--'}`;
+          document.getElementById('lastError').textContent = rt.last_error ? rt.last_error.slice(0, 42) : 'Healthy';
+        }
+
+        if (!be.reachable) {
+          document.getElementById('restPill').innerHTML = pill(false, '', 'Offline');
+        } else if (be.force_500) {
+          document.getElementById('restPill').innerHTML = pill(false, '', '', true, 'Error 500');
+        } else {
+          document.getElementById('restPill').innerHTML = pill(true, 'Online (200)', '');
+        }
+
+        const pend = data.edge.pending_count;
+        const deliv = data.edge.delivered_count;
+        document.getElementById('totalVal').textContent = pend + deliv;
+        document.getElementById('pendingVal').textContent = pend;
+        document.getElementById('deliveredVal').textContent = deliv;
+        document.getElementById('backendTotal').textContent = be.received_count;
+        document.getElementById('fifoStatus').textContent = pend > 0
+          ? (be.reachable && !be.force_500 ? 'Sending oldest first...' : 'Saved offline in SQLite')
+          : 'All synced';
+        const op = data.edge.oldest_pending;
+        document.getElementById('oldestPending').textContent = op
+          ? `Oldest: ${op.event_id} (${op.capture_ts_iso.slice(11, 19)})`
+          : 'Oldest: None';
+        document.getElementById('latestDelivery').textContent = data.edge.latest_delivery_ts
+          ? `Latest: ${data.edge.latest_delivery_ts}`
+          : 'Latest: --';
+
+        if (rt) renderGauge(rt.temperature);
+        renderChart(data.edge.temp_history);
+
+        const feed = document.getElementById('mqttFeed');
+        document.getElementById('mqttCount').textContent = `${data.mqtt_messages.length} recent`;
+        feed.innerHTML = data.mqtt_messages.map(m => `
+          <div class="mqtt-row">
+            <div class="mqtt-topic">${m.topic}</div>
+            <div class="mono">${JSON.stringify(m.payload)}</div>
+          </div>
+        `).join('') || '<div class="sub">Waiting for MQTT messages...</div>';
+
+        const tbody = document.getElementById('bufferBody');
+        tbody.innerHTML = data.edge.rows.map(r => `
+          <tr>
+            <td class="mono">${r.id}</td>
+            <td class="mono">${r.event_id}</td>
+            <td class="mono">${r.capture_ts_iso}</td>
+            <td>${r.payload.cycle_count}</td>
+            <td>${Number(r.payload.temperature).toFixed(2)}</td>
+            <td>${pill(r.status === 'DELIVERED', 'DELIVERED', '', r.status === 'PENDING', 'PENDING')}</td>
+            <td>${r.retry_count}</td>
+          </tr>
+        `).join('');
+
+        const eventsEl = document.getElementById('eventsFeed');
+        const evts = data.edge.events || [];
+        eventsEl.innerHTML = evts.map(e => `
+          <div class="mqtt-row">
+            <div class="mqtt-topic">${e.ts_iso} &mdash; ${e.category}</div>
+            <div class="mono">${e.message}</div>
+          </div>
+        `).join('') || '<div class="sub">No fault/recovery events recorded yet (system healthy).</div>';
+
+        const beBody = document.getElementById('backendBody');
+        beBody.innerHTML = (data.backend_records || []).map(b => `
+          <tr>
+            <td class="mono">${b.id}</td>
+            <td class="mono">${b.event_id}</td>
+            <td class="mono">${b.timestamp_iso || '--'}</td>
+            <td>${b.cycle_count}</td>
+            <td>${Number(b.temperature).toFixed(2)}</td>
+            <td class="mono">${b.ingested_at}</td>
+          </tr>
+        `).join('');
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    refresh();
+    setInterval(refresh, 1500);
+  </script>
+</body>
+</html>

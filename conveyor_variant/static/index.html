@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f2ed">
+  <title>Abinisha · Telemetry Monitor</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f3f2ed;
+      --surface: #fffefa;
+      --surface-alt: #f8f7f2;
+      --ink: #1d2433;
+      --muted: #737b89;
+      --line: #e4e3dc;
+      --navy: #202a42;
+      --indigo: #5a67a5;
+      --teal: #208b83;
+      --teal-pale: #e5f3ef;
+      --amber: #a76e13;
+      --amber-pale: #fbf0d9;
+      --red: #b34d4d;
+      --red-pale: #f8e8e5;
+      --shadow: 0 12px 30px rgba(32, 42, 66, .055);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      overflow-x: hidden;
+      background: var(--paper);
+      color: var(--ink);
+      font: 14px/1.5 "Segoe UI", system-ui, sans-serif;
+    }
+    button, a { font: inherit; }
+    .shell { min-height: 100vh; }
+    .rail {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 3;
+      display: flex;
+      width: 226px;
+      flex-direction: column;
+      padding: 25px 16px 18px;
+      color: #eef0f6;
+      background: var(--navy);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 0 8px 26px; }
+    .brand-mark {
+      display: grid;
+      width: 39px;
+      height: 39px;
+      place-items: center;
+      border: 1px solid rgba(255,255,255,.25);
+      border-radius: 12px 12px 12px 3px;
+      color: #d3ddff;
+      font-size: .82rem;
+      font-weight: 800;
+    }
+    .brand-name { font-size: .91rem; font-weight: 750; letter-spacing: .015em; }
+    .brand-meta { color: #aeb8cc; font-size: .66rem; letter-spacing: .11em; text-transform: uppercase; }
+    .rail-caption { padding: 9px 10px 6px; color: #909bb1; font-size: .62rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    .nav { display: grid; gap: 4px; }
+    .nav a {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 10px;
+      border-radius: 8px;
+      color: #c5ccda;
+      font-size: .82rem;
+      text-decoration: none;
+    }
+    .nav a:hover, .nav a.active { color: white; background: #303b56; }
+    .nav-index { width: 22px; color: #8996b0; font: .67rem Consolas, monospace; }
+    .rail-status { margin-top: 26px; padding: 14px 10px; border-top: 1px solid rgba(255,255,255,.13); }
+    .rail-status h2 { margin: 0 0 10px; color: #aeb8cc; font-size: .65rem; letter-spacing: .12em; text-transform: uppercase; }
+    .status-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 9px 0; color: #d5d9e3; font-size: .74rem; }
+    .rail-foot { margin-top: auto; padding: 12px 10px 0; border-top: 1px solid rgba(255,255,255,.13); color: #aeb8cc; font-size: .7rem; }
+    .rail-foot strong { display: block; margin-top: 3px; color: #fff; font-size: .78rem; }
+    .rail-foot .foot-label { display: block; margin-top: 11px; color: #aeb8cc; font-size: .66rem; }
+    .workspace { max-width: 1540px; margin-left: 226px; padding: 25px 34px 42px; }
+    .topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; margin-bottom: 22px; }
+    .crumb { color: var(--muted); font-size: .72rem; }
+    h1 { margin: 5px 0 3px; font-size: clamp(1.7rem, 3vw, 2.25rem); letter-spacing: -.035em; }
+    .subtitle { margin: 0; color: var(--muted); font-size: .84rem; }
+    .top-meta { display: flex; align-items: center; gap: 10px; padding-top: 3px; }
+    .shift-tag, .live-tag { padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--muted); font-size: .7rem; white-space: nowrap; }
+    .live-tag { display: inline-flex; align-items: center; gap: 7px; color: var(--teal); }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px var(--teal-pale); }
+    .hero-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(265px, .75fr); gap: 15px; }
+    .panel { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
+    .panel-pad { padding: 18px 20px; }
+    .panel-kicker { color: var(--muted); font-size: .65rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    .panel-title { margin: 4px 0 0; font-size: .98rem; font-weight: 720; }
+    .process-panel { min-height: 254px; overflow: hidden; }
+    .process-heading { display: flex; justify-content: space-between; gap: 10px; }
+    .asset-code { color: var(--indigo); font: .72rem Consolas, monospace; }
+    .process-art { display: block; width: 100%; height: 145px; margin-top: 7px; }
+    .process-footer { display: flex; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+    .process-stat span { display: block; color: var(--muted); font-size: .67rem; }
+    .process-stat strong { display: block; margin-top: 2px; font-size: .91rem; font-variant-numeric: tabular-nums; }
+    .reading-panel { display: flex; min-height: 254px; flex-direction: column; justify-content: space-between; }
+    .reading-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .reading-number { margin-top: 17px; color: var(--navy); font-size: clamp(2.4rem, 4vw, 3.5rem); font-weight: 650; letter-spacing: -.06em; line-height: 1; font-variant-numeric: tabular-nums; }
+    .reading-number small { color: var(--muted); font-size: 1rem; letter-spacing: 0; }
+    .reading-range { margin-top: 9px; color: var(--muted); font-size: .74rem; }
+    .temp-bar { height: 8px; margin-top: 19px; overflow: hidden; border-radius: 10px; background: #e9e9e4; }
+    .temp-fill { width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #51a99d, #5a67a5); transition: width .4s ease; }
+    .reading-bottom { display: flex; justify-content: space-between; gap: 12px; margin-top: 20px; padding-top: 13px; border-top: 1px solid var(--line); }
+    .mini-label { color: var(--muted); font-size: .66rem; }
+    .mini-value { margin-top: 2px; font-size: .88rem; font-weight: 700; }
+    .controls { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+    .button {
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 8px 10px;
+      color: var(--ink);
+      background: var(--surface);
+      font-size: .72rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .button:hover { border-color: var(--indigo); color: var(--indigo); }
+    .button.primary { border-color: var(--navy); color: #fff; background: var(--navy); }
+    .button.primary:hover { background: #303b56; }
+    .button.warn { color: var(--red); }
+    .metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+    .metric { min-height: 95px; padding: 13px 15px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+    .metric-label { color: var(--muted); font-size: .66rem; font-weight: 700; }
+    .metric-value { margin-top: 7px; font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .metric-note { margin-top: 1px; color: var(--muted); font-size: .66rem; }
+    .content-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(290px, .85fr); gap: 14px; margin-top: 14px; }
+    .section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+    .section-heading h2 { margin: 0; font-size: .92rem; }
+    .section-heading span { color: var(--muted); font-size: .68rem; }
+    .thermal-wrap { display: grid; height: 168px; grid-template-columns: 42px minmax(0, 1fr); gap: 10px; }
+    .thermal-scale { display: flex; flex-direction: column; justify-content: space-between; padding: 4px 0; color: var(--muted); font: .64rem Consolas, monospace; text-align: right; }
+    .thermal-ribbon {
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 4px;
+      overflow: hidden;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: repeating-linear-gradient(to top, transparent 0, transparent 32%, rgba(32,42,66,.06) 33%, transparent 34%);
+    }
+    .thermal-bar { flex: 1 1 0; min-width: 3px; max-width: 15px; border-radius: 4px 4px 1px 1px; transition: height .35s ease; }
+    .thermal-caption { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; color: var(--muted); font-size: .64rem; }
+    .feed { display: grid; max-height: 220px; gap: 7px; overflow: auto; }
+    .feed-row { display: grid; grid-template-columns: minmax(100px, .65fr) minmax(0, 1.35fr); gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+    .feed-title { color: var(--indigo); font-size: .69rem; font-weight: 700; overflow-wrap: anywhere; }
+    .mono { color: #596173; font: .68rem/1.45 Consolas, monospace; overflow-wrap: anywhere; }
+    .table-panel { margin-top: 14px; }
+    .diagram-explain { display: flex; align-items: baseline; gap: 8px; margin: -1px 0 11px; color: var(--muted); font-size: .67rem; }
+    .diagram-explain strong { flex: 0 0 auto; color: var(--indigo); font-size: .64rem; letter-spacing: .06em; text-transform: uppercase; }
+    .delivery-route { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 6px 0 18px; }
+    .route-node { position: relative; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); background: var(--surface-alt); }
+    .route-node:first-child { border-radius: 8px 0 0 8px; }
+    .route-node:last-child { border-radius: 0 8px 8px 0; }
+    .route-node + .route-node { border-left: 0; }
+    .route-node::after { position: absolute; z-index: 1; top: 50%; right: -5px; width: 8px; height: 8px; border-top: 1px solid #aeb5c0; border-right: 1px solid #aeb5c0; background: var(--surface-alt); content: ""; transform: translateY(-50%) rotate(45deg); }
+    .route-node:last-child::after { display: none; }
+    .route-step { color: var(--muted); font: .61rem Consolas, monospace; }
+    .route-name { margin-top: 3px; font-size: .74rem; font-weight: 720; }
+    .route-node.online { border-color: #b7d9d1; background: #f0f8f5; }
+    .route-node.online .route-step { color: var(--teal); }
+    .route-node.paused { border-color: #e7c9a0; background: #fff8eb; }
+    .delivery-columns { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(260px, .7fr); gap: 16px; }
+    .delivery-subhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+    .delivery-subhead h3 { margin: 0; font-size: .79rem; }
+    .delivery-subhead span { color: var(--muted); font-size: .65rem; }
+    .event-timeline { display: grid; max-height: 225px; gap: 0; overflow: auto; padding-left: 6px; }
+    .event-timeline .feed-row { position: relative; display: block; margin-left: 7px; padding: 7px 8px 9px 14px; border-bottom: 0; border-left: 1px solid #d5d9e1; }
+    .event-timeline .feed-row::before { position: absolute; top: 10px; left: -4px; width: 7px; height: 7px; border: 1px solid var(--surface); border-radius: 50%; background: var(--indigo); content: ""; }
+    .event-timeline .feed-title { margin-bottom: 3px; }
+    .queue-details { margin-top: 14px; border-top: 1px solid var(--line); }
+    .queue-details summary { padding: 11px 0; color: var(--indigo); font-size: .73rem; font-weight: 700; cursor: pointer; }
+    .queue-details .table-wrap { margin-bottom: 3px; }
+    .queue-callout { display: flex; min-height: 100%; flex-direction: column; justify-content: center; padding: 16px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-alt); }
+    .queue-callout strong { display: block; margin: 7px 0; overflow-wrap: anywhere; color: var(--navy); font: .76rem Consolas, monospace; }
+    .queue-callout p { margin: 0; color: var(--muted); font-size: .7rem; }
+    .table-wrap { width: 100%; min-width: 0; max-height: 265px; overflow: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: .73rem; }
+    th, td { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { position: sticky; top: 0; color: var(--muted); background: var(--surface-alt); font-size: .63rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+    .pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px; border-radius: 999px; font-size: .64rem; font-weight: 750; white-space: nowrap; }
+    .pill.ok { color: #176f65; background: var(--teal-pale); }
+    .pill.warn { color: #8a5d12; background: var(--amber-pale); }
+    .pill.err { color: #9c3e3e; background: var(--red-pale); }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .error { min-height: 1.3em; margin-top: 10px; color: var(--red); font-size: .74rem; }
+    .empty { color: var(--muted); font-size: .75rem; }
+    .status-inline { display: flex; align-items: center; gap: 8px; }
+    @media (max-width: 1100px) {
+      .rail { width: 190px; }
+      .workspace { margin-left: 190px; padding-right: 22px; padding-left: 22px; }
+      .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 800px) {
+      .rail { position: static; width: auto; padding: 12px 16px; }
+      .brand { padding: 0 4px 10px; }
+      .rail-caption, .rail-status, .rail-foot { display: none; }
+      .nav { display: flex; overflow: auto; }
+      .nav a { flex: 0 0 auto; padding: 8px; }
+      .workspace { margin-left: 0; padding: 20px 16px 32px; }
+      .hero-grid, .content-grid { grid-template-columns: 1fr; }
+      .delivery-columns { grid-template-columns: 1fr; }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .content-grid > * { min-width: 0; }
+      .process-panel, .reading-panel { min-height: 0; }
+      .process-art { height: 125px; }
+      .reading-panel { padding-bottom: 17px; }
+    }
+    @media (max-width: 560px) {
+      .topbar { flex-direction: column; }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .feed-row { grid-template-columns: 1fr; gap: 3px; }
+      .process-footer { flex-wrap: wrap; }
+      .controls .button { flex: 1 1 42%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="rail">
+      <div class="brand">
+        <div class="brand-mark">C/07</div>
+        <div><div class="brand-name">Abinisha</div><div class="brand-meta">Telemetry Monitor</div></div>
+      </div>
+      <div class="rail-caption">Workspace</div>
+      <nav class="nav" aria-label="Dashboard sections">
+        <a class="active" href="#overview"><span class="nav-index">01</span> Line overview</a>
+        <a href="#signals"><span class="nav-index">02</span> Sensor &amp; broker</a>
+        <a href="#queue"><span class="nav-index">03</span> Edge records</a>
+        <a href="#mes-log"><span class="nav-index">04</span> MES history</a>
+      </nav>
+      <div class="rail-status">
+        <h2>Connections</h2>
+        <div class="status-line"><span>Controller</span><span id="modbusPill">--</span></div>
+        <div class="status-line"><span>Broker</span><span id="mqttPill">--</span></div>
+        <div class="status-line"><span>MES API</span><span id="restPill">--</span></div>
+      </div>
+      <div class="rail-foot">
+        <span>Active asset</span><strong id="deviceId">conveyor_C07</strong>
+        <span class="foot-label">Monitor name</span><strong>Abinisha</strong>
+      </div>
+    </aside>
+
+    <main class="workspace" id="overview">
+      <div class="topbar">
+        <div>
+          <div class="crumb">Plant floor / Packaging / C-07</div>
+          <h1>Line overview</h1>
+          <p class="subtitle">Production status and equipment signals</p>
+        </div>
+        <div class="top-meta">
+          <span class="shift-tag">Shift 02 · Local simulation</span>
+          <span class="live-tag"><span class="live-dot"></span>Updating</span>
+        </div>
+      </div>
+
+      <section class="hero-grid">
+        <article class="panel process-panel panel-pad">
+          <div class="process-heading">
+            <div><div class="panel-kicker">Equipment path</div><div class="panel-title">Carton transfer · C-07</div></div>
+            <div class="asset-code">ASSET / C07-PLC</div>
+          </div>
+          <svg class="process-art" viewBox="0 0 760 170" role="img" aria-label="Conveyor process from infeed through drive to packing station">
+            <defs>
+              <linearGradient id="belt" x1="0" x2="1"><stop offset="0" stop-color="#dfe4ec"/><stop offset="1" stop-color="#cfd7e5"/></linearGradient>
+            </defs>
+            <line x1="84" y1="111" x2="675" y2="111" stroke="#aab4c5" stroke-width="8" stroke-linecap="round"/>
+            <line x1="84" y1="125" x2="675" y2="125" stroke="#e0e3e9" stroke-width="3"/>
+            <g fill="#fffefa" stroke="#8794ad" stroke-width="2">
+              <circle cx="117" cy="111" r="13"/><circle cx="247" cy="111" r="13"/>
+              <circle cx="377" cy="111" r="13"/><circle cx="507" cy="111" r="13"/>
+              <circle cx="637" cy="111" r="13"/>
+            </g>
+            <g fill="#e7eaf0" stroke="#8c98ab" stroke-width="2">
+              <rect x="169" y="58" width="70" height="48" rx="5"/>
+              <rect x="330" y="42" width="82" height="64" rx="7"/>
+              <rect x="552" y="58" width="70" height="48" rx="5"/>
+            </g>
+            <rect x="344" y="53" width="54" height="42" rx="5" fill="#dbe8f0"/>
+            <circle cx="371" cy="74" r="13" fill="#fffefa" stroke="#5a67a5" stroke-width="3"/>
+            <path d="M371 62v24M359 74h24M362.5 65.5l17 17M379.5 65.5l-17 17" stroke="#5a67a5" stroke-width="2"/>
+            <g fill="#c99557" stroke="#9e7447" stroke-width="1.5">
+              <rect x="91" y="76" width="31" height="29" rx="3"/>
+              <rect x="264" y="78" width="31" height="27" rx="3"/>
+              <rect x="456" y="79" width="31" height="26" rx="3"/>
+              <rect x="657" y="74" width="31" height="31" rx="3"/>
+            </g>
+            <g font-family="Segoe UI, sans-serif" font-size="11" fill="#697386">
+              <text x="185" y="151">INFEED</text><text x="347" y="151">DRIVE / C-07</text><text x="560" y="151">PACK OUT</text>
+            </g>
+            <path d="M131 73h100M427 73h104" stroke="#5a67a5" stroke-width="2" stroke-dasharray="5 6"/>
+            <path d="m226 69 7 4-7 4M526 69l7 4-7 4" fill="none" stroke="#5a67a5" stroke-width="2"/>
+          </svg>
+          <div class="diagram-explain"><strong>Diagram guide</strong><span>Cartons move from infeed past the C-07 drive to pack-out. Controller readings are collected by the gateway and routed to MQTT and the MES; SQLite holds readings while delivery is unavailable.</span></div>
+          <div class="process-footer">
+            <div class="process-stat"><span>Line state</span><strong id="machineStatus">Waiting</strong></div>
+            <div class="process-stat"><span>Cartons counted</span><strong id="cycleVal">--</strong></div>
+            <div class="process-stat"><span>Last sample UTC</span><strong id="lastTs">--</strong></div>
+          </div>
+        </article>
+
+        <article class="panel reading-panel panel-pad">
+          <div>
+            <div class="reading-top">
+              <div><div class="panel-kicker">Drive bearing sensor</div><div class="panel-title">Housing temperature</div></div>
+              <span class="pill ok"><span class="dot"></span>LIVE</span>
+            </div>
+            <div class="reading-number"><span id="tempVal">--</span><small> °C</small></div>
+            <div class="reading-range">Operating band&nbsp;&nbsp; 68.5° — 85.2°</div>
+            <div class="temp-bar"><div id="tempFill" class="temp-fill"></div></div>
+          </div>
+          <div class="reading-bottom">
+            <div><div class="mini-label">Samples in edge store</div><div class="mini-value" id="totalVal">0</div></div>
+            <div><div class="mini-label">Latest MES receipt</div><div class="mini-value" id="latestDelivery">--</div></div>
+          </div>
+        </article>
+      </section>
+
+      <section class="metrics" aria-label="Delivery totals">
+        <article class="metric"><div class="metric-label">Waiting locally</div><div class="metric-value" id="pendingVal">0</div><div class="metric-note" id="fifoStatus">Queue synced</div><div class="metric-note mono" id="oldestPending">Oldest: None</div></article>
+        <article class="metric"><div class="metric-label">Accepted by MES</div><div class="metric-value" id="deliveredVal">0</div><div class="metric-note">Confirmed REST deliveries</div></article>
+        <article class="metric"><div class="metric-label">Receiver records</div><div class="metric-value" id="backendTotal">0</div><div class="metric-note">Stored in receiver database</div></article>
+        <article class="metric"><div class="metric-label">Delivery retries</div><div class="metric-value" id="failedVal">0</div><div class="metric-note" id="lastError">No current error</div></article>
+        <article class="metric"><div class="metric-label">MQTT channel</div><div class="metric-value" style="font-size:1rem">factory / C-07</div><div class="metric-note">QoS 1 · retained status</div></article>
+      </section>
+
+      <section class="content-grid" id="signals">
+        <article class="panel panel-pad">
+          <div class="section-heading"><h2>Temperature samples</h2><span>Each bar represents a poll</span></div>
+          <div class="thermal-wrap">
+            <div class="thermal-scale" aria-hidden="true"><span>85.2°</span><span>76.8°</span><span>68.5°</span></div>
+            <div id="tempChart" class="thermal-ribbon" role="img" aria-label="Recent drive temperature readings"></div>
+          </div>
+          <div class="thermal-caption"><span>Cooler</span><span>Earlier samples&nbsp; → &nbsp;Latest</span><span>Warmer</span></div>
+        </article>
+        <article class="panel panel-pad">
+          <div class="section-heading"><h2>Broker messages</h2><span id="mqttCount">0 recent</span></div>
+          <div class="feed" id="mqttFeed"></div>
+        </article>
+      </section>
+
+      <section class="panel panel-pad table-panel" id="queue">
+        <div class="section-heading"><h2>Delivery route</h2><span>Live path from field reading to receiver</span></div>
+        <div class="delivery-route" aria-label="Telemetry delivery stages">
+          <div class="route-node" id="routeController"><div class="route-step">01 / SOURCE</div><div class="route-name">Controller</div></div>
+          <div class="route-node" id="routeEdge"><div class="route-step">02 / STORE</div><div class="route-name">Edge FIFO</div></div>
+          <div class="route-node" id="routeBroker"><div class="route-step">03 / MESSAGE</div><div class="route-name">MQTT broker</div></div>
+          <div class="route-node" id="routeMes"><div class="route-step">04 / RECEIVER</div><div class="route-name">MES API</div></div>
+        </div>
+        <div class="delivery-columns">
+          <div>
+            <div class="delivery-subhead"><h3>Recovery timeline</h3><span>Most recent first</span></div>
+            <div class="event-timeline" id="eventsFeed"></div>
+          </div>
+          <aside class="queue-callout">
+            <div class="panel-kicker">Next FIFO record</div>
+            <strong id="nextRecord">No waiting record</strong>
+            <p id="queueDescription">The local queue is clear. New readings are delivered as they arrive.</p>
+          </aside>
+        </div>
+        <details class="queue-details">
+          <summary>Inspect recent edge records</summary>
+          <div class="table-wrap">
+            <table><thead><tr><th>Row</th><th>Event key</th><th>Captured UTC</th><th>Cartons</th><th>Temp °C</th><th>State</th><th>Retries</th></tr></thead><tbody id="bufferBody"></tbody></table>
+          </div>
+        </details>
+      </section>
+
+      <section class="panel panel-pad table-panel" id="mes-log">
+        <div class="section-heading"><h2>MES receipt log</h2><span>Backend records in arrival order</span></div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Record</th><th>Event key</th><th>Capture UTC</th><th>Cartons</th><th>Temp °C</th><th>Received UTC</th></tr></thead><tbody id="backendBody"></tbody></table>
+        </div>
+      </section>
+
+      <section class="panel panel-pad table-panel">
+        <div class="section-heading"><h2>Operator checks</h2><span>Use these controls during fault-recovery testing</span></div>
+        <div class="controls">
+          <button class="button warn" onclick="setModbus(false)">Stop controller signal</button>
+          <button class="button" onclick="setModbus(true)">Restore controller signal</button>
+          <button class="button warn" onclick="setFault(true)">Set MES error response</button>
+          <button class="button primary" onclick="setFault(false)">Clear MES error</button>
+          <a class="button" href="http://127.0.0.1:18001/docs" target="_blank" rel="noreferrer">View API routes ↗</a>
+        </div>
+      </section>
+      <div id="error" class="error" role="status" aria-live="polite"></div>
+    </main>
+  </div>
+
+  <script>
+    function renderPill(target, healthy, goodText, badText, warningText) {
+      target.replaceChildren();
+      const state = document.createElement("span");
+      state.className = `pill ${warningText ? "warn" : healthy ? "ok" : "err"}`;
+      const dot = document.createElement("span");
+      dot.className = "dot";
+      state.append(dot, document.createTextNode(warningText || (healthy ? goodText : badText)));
+      target.appendChild(state);
+    }
+
+    function appendCells(row, values) {
+      for (const value of values) {
+        const cell = document.createElement("td");
+        cell.textContent = value == null ? "--" : String(value);
+        row.appendChild(cell);
+      }
+    }
+
+    function renderTable(target, rows, columns, emptyMessage) {
+      target.replaceChildren();
+      if (!rows.length) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = columns;
+        cell.className = "empty";
+        cell.textContent = emptyMessage;
+        row.appendChild(cell);
+        target.appendChild(row);
+        return;
+      }
+      for (const values of rows) {
+        const row = document.createElement("tr");
+        appendCells(row, values);
+        target.appendChild(row);
+      }
+    }
+
+    function renderChart(history) {
+      const chart = document.getElementById("tempChart");
+      chart.replaceChildren();
+      if (!history || !history.length) {
+        chart.textContent = "Waiting for temperature samples…";
+        return;
+      }
+      for (const point of history) {
+        const temperature = Number(point.temp);
+        const height = Math.max(4, Math.min(100, (temperature - 65) / 25 * 100));
+        const bar = document.createElement("span");
+        bar.className = "thermal-bar";
+        bar.style.height = `${height}%`;
+        bar.style.background = temperature >= 82 ? "#c47b36" : temperature <= 70 ? "#6886b1" : "#388f85";
+        bar.title = `${point.ts} · ${temperature.toFixed(2)} °C · ${point.cycle} cartons`;
+        bar.setAttribute("aria-hidden", "true");
+        chart.appendChild(bar);
+      }
+    }
+
+    function setRouteState(id, state) {
+      const node = document.getElementById(id);
+      node.classList.toggle("online", state === "online");
+      node.classList.toggle("paused", state === "paused");
+    }
+
+    async function setFault(force500) {
+      const error = document.getElementById("error");
+      try {
+        const response = await fetch(`/api/proxy-fault?force_500=${force500}`, { method: "POST" });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || `MES service returned HTTP ${response.status}`);
+        error.textContent = "";
+        await refresh();
+      } catch (exception) {
+        error.textContent = exception.message;
+      }
+    }
+
+    async function setModbus(online) {
+      const error = document.getElementById("error");
+      try {
+        const response = await fetch(`/api/modbus-control?online=${online}`, { method: "POST" });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || `Controller control returned HTTP ${response.status}`);
+        error.textContent = "";
+        window.setTimeout(refresh, 800);
+      } catch (exception) {
+        error.textContent = exception.message;
+      }
+    }
+
+    async function refresh() {
+      const error = document.getElementById("error");
+      try {
+        const response = await fetch("/api/dashboard-state", { cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || `Dashboard service returned HTTP ${response.status}`);
+        const runtime = data.edge.runtime;
+        const backend = data.backend;
+
+        if (runtime) {
+          const disconnected = runtime.machine_status === "Disconnected";
+          document.getElementById("machineStatus").textContent = runtime.machine_status;
+          document.getElementById("machineStatus").style.color = disconnected ? "var(--red)" : "var(--teal)";
+          document.getElementById("deviceId").textContent = runtime.device_id;
+          document.getElementById("tempVal").textContent = Number(runtime.temperature).toFixed(2);
+          document.getElementById("cycleVal").textContent = Number(runtime.cycle_count).toLocaleString();
+          document.getElementById("failedVal").textContent = runtime.failed_deliveries;
+          document.getElementById("lastTs").textContent = runtime.last_telemetry_ts || "--";
+          document.getElementById("lastError").textContent = runtime.last_error || "No current error";
+          const fill = Math.max(0, Math.min(100, (Number(runtime.temperature) - 60) / 30 * 100));
+          document.getElementById("tempFill").style.width = `${fill}%`;
+          renderPill(document.getElementById("modbusPill"), Boolean(runtime.modbus_connected), "Online", "Offline");
+          renderPill(document.getElementById("mqttPill"), Boolean(runtime.mqtt_connected || data.mqtt_listener_connected), "Online", "Offline");
+        } else {
+          document.getElementById("machineStatus").textContent = "Waiting";
+        }
+
+        renderPill(
+          document.getElementById("restPill"),
+          Boolean(backend.reachable && !backend.force_500),
+          "Online",
+          "Offline",
+          backend.reachable && backend.force_500 ? "HTTP 500" : ""
+        );
+
+        const pending = data.edge.pending_count;
+        const delivered = data.edge.delivered_count;
+        document.getElementById("totalVal").textContent = (pending + delivered).toLocaleString();
+        document.getElementById("pendingVal").textContent = pending.toLocaleString();
+        document.getElementById("deliveredVal").textContent = delivered.toLocaleString();
+        document.getElementById("backendTotal").textContent = Number(backend.received_count).toLocaleString();
+        document.getElementById("fifoStatus").textContent = pending
+          ? backend.reachable && !backend.force_500 ? "Backfill in progress" : "Stored on edge"
+          : "Queue synced";
+        const oldest = data.edge.oldest_pending;
+        document.getElementById("oldestPending").textContent = oldest
+          ? `Oldest: ${oldest.event_id} · ${oldest.capture_ts_iso.slice(11, 19)}`
+          : "Oldest: None";
+        document.getElementById("nextRecord").textContent = oldest?.event_id || "No waiting record";
+        document.getElementById("queueDescription").textContent = oldest
+          ? `${pending} record(s) are waiting locally. First captured at ${oldest.capture_ts_iso}.`
+          : "The local queue is clear. New readings are delivered as they arrive.";
+        document.getElementById("latestDelivery").textContent = data.edge.latest_delivery_ts
+          ? data.edge.latest_delivery_ts.slice(11, 19)
+          : "--";
+        setRouteState("routeController", runtime?.modbus_connected ? "online" : "paused");
+        setRouteState("routeEdge", pending ? "paused" : runtime ? "online" : "");
+        setRouteState("routeBroker", runtime?.mqtt_connected || data.mqtt_listener_connected ? "online" : "paused");
+        setRouteState("routeMes", backend.reachable && !backend.force_500 ? "online" : "paused");
+        renderChart(data.edge.temp_history);
+
+        const messages = data.mqtt_messages || [];
+        document.getElementById("mqttCount").textContent = `${messages.length} recent`;
+        const mqttFeed = document.getElementById("mqttFeed");
+        mqttFeed.replaceChildren();
+        if (!messages.length) mqttFeed.textContent = "No broker messages received.";
+        for (const message of messages) {
+          const row = document.createElement("div");
+          row.className = "feed-row";
+          const topic = document.createElement("div");
+          topic.className = "feed-title";
+          topic.textContent = `${message.topic} · QoS ${message.qos}`;
+          const payload = document.createElement("div");
+          payload.className = "mono";
+          payload.textContent = JSON.stringify(message.payload);
+          row.append(topic, payload);
+          mqttFeed.appendChild(row);
+        }
+
+        renderTable(
+          document.getElementById("bufferBody"),
+          data.edge.rows.map((row) => [
+            row.id, row.event_id, row.capture_ts_iso, row.payload.cycle_count,
+            Number(row.payload.temperature).toFixed(2), row.status, row.retry_count,
+          ]),
+          7,
+          "No edge records have been stored."
+        );
+
+        const eventsFeed = document.getElementById("eventsFeed");
+        eventsFeed.replaceChildren();
+        if (!data.edge.events.length) eventsFeed.textContent = "No line events recorded.";
+        for (const event of data.edge.events) {
+          const row = document.createElement("div");
+          row.className = "feed-row";
+          const title = document.createElement("div");
+          title.className = "feed-title";
+          title.textContent = `${event.ts_iso} · ${event.category} · ${event.level}`;
+          const message = document.createElement("div");
+          message.className = "mono";
+          message.textContent = event.message;
+          row.append(title, message);
+          eventsFeed.appendChild(row);
+        }
+
+        renderTable(
+          document.getElementById("backendBody"),
+          (data.backend_records || []).map((record) => [
+            record.id, record.event_id, record.timestamp_iso || "--",
+            record.cycle_count, Number(record.temperature).toFixed(2), record.ingested_at,
+          ]),
+          6,
+          "The receiver has no accepted records."
+        );
+        error.textContent = data.edge.db_error || backend.error || "";
+      } catch (exception) {
+        error.textContent = exception.message;
+      }
+    }
+
+    refresh();
+    window.setInterval(refresh, 1500);
+  </script>
+</body>
+</html>
